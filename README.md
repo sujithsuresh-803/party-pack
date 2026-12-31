@@ -31,6 +31,7 @@ If Windows asks about the firewall the first time you use the laptop server, all
 | 8 | Who's Most Likely To *(live link)*: everyone votes, each team predicts the winner first | right prediction +10 |
 | 9 | Taboo: 78 cards, 60 s per team | ✓ +1, taboo −1 |
 | 10 | Fake Expert: 45 silly topics, 15 s prep then 60 s | Funny +5 / Convincing +10 / Genius +15 |
+| 11 | Guess the Celeb: 127 celebs, yes/no questions (max 20), a helper who sees the screen answers | +15 within 5 questions, +10 within 10, +5 within 20; steals +5 |
 
 Teams take turns automatically. In the header: **±1 / 5 / 10** sets the step for the − / + buttons on every team.
 Keys: `1`-`4` = that team (steal), `Enter` = right, `N` = next, `Space` = start/pause, `H` = hint, `R` = reveal/reroll.

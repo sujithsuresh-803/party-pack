@@ -5,6 +5,7 @@
   PP.registerGame({ id: 'dance', icon: '💃', title: 'Guess the Hook Step', desc: 'One person acts out the hook step; their team (facing away) guesses the song.', turns: true, start });
   const LANGS = [['all', 'All'], ['Hindi', 'Hindi'], ['Tamil', 'Tamil'], ['Kannada', 'Kannada'], ['Malayalam', 'Malayalam']];
   const MS = 60000;
+  const ytUrl = s => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${s.t} ${s.m} hook step tutorial`);
 
   function start() {
     let lang = PP.opt('danceLang', 'all'), card = null, timer, running = false, over = false, hidden = false;
@@ -23,6 +24,7 @@
           <div class="word" id="ttl" style="font-size:${PP.fit(card.t, 11, 5)}px">${hidden ? '🙈 hidden' : esc(card.t)}</div>
           <div class="sub">${esc(card.m)} · ${esc(card.l)}</div>
           <div class="card2" style="min-width:0;max-width:calc(var(--u)*90)"><div style="font-size:calc(var(--u)*2.6);font-weight:700;line-height:1.35">🕺 ${esc(card.c)}</div></div>
+          <div class="hint"><a href="${ytUrl(card)}" target="_blank" rel="noopener" style="color:var(--gold)">▶ Not sure of the step? Search it on YouTube</a></div>
           <div class="msg" id="msg"></div>
         </div>`);
       PP.foot(`${PP.chips('lang', LANGS, lang)}<button id="hide">👁 Hide title <kbd>H</kbd></button><button id="go">${running ? '⏸ Pause' : '▶ Start 60s'} <kbd>Space</kbd></button>${PP.awardBar(10, 5)}<button id="skip">⏭ Skip <kbd>S</kbd></button><button class="pri" id="nx">Next team ▶ <kbd>N</kbd></button>`);

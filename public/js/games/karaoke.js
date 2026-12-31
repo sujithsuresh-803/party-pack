@@ -9,23 +9,25 @@
   function start() {
     let song = null, lang = null, shown = true;
     const all = window.SONGS;
-    const items = l => all.filter(s => s.l === l);
-    const left = l => { const off = new Set(S.off['karaoke'] || []), used = (S.decks['karaoke'] || { used: [] }).used; return all.filter((s, i) => s.l === l && !off.has(i) && !used.includes(i)).length; };
+    let picks = PP.opt('karaokePicks', true);                 // true = only the starred songs
+    const inPool = s => !picks || s.pick;
+    const left = l => { const off = new Set(S.off['karaoke'] || []), used = (S.decks['karaoke'] || { used: [] }).used; return all.filter((s, i) => s.l === l && inPool(s) && !off.has(i) && !used.includes(i)).length; };
 
     function tiles() {
       song = null;
       PP.main(`${PP.turnChip()}<div class="stage"><div class="title">🎤 Pick a language for ${PP.tag(S.turn)}</div>
         <div class="grid" style="grid-template-columns:repeat(2,1fr);max-width:calc(var(--u)*80)">${LANGS.map(l => `<button class="tile" data-l="${l}" style="min-height:calc(var(--u)*14)"><span style="font-size:calc(var(--u)*3.6);font-weight:900">${l}</span><span class="hint">${left(l)} songs left</span></button>`).join('')}
         <button class="tile" data-l="any" style="grid-column:1/-1;min-height:calc(var(--u)*7)"><b style="font-size:calc(var(--u)*2.2)">🎲 Surprise me</b></button></div></div>`);
-      PP.foot(`${PP.manageBtn('karaoke', all)}`);
+      PP.foot(`${PP.manageBtn('karaoke', all)}<button id="pk">${picks ? '⭐ My picks only' : '📚 All songs'}</button>`);
       PP.bindManage('karaoke', all, label, s => s.l, tiles);
+      PP.bind('pk', () => { picks = !picks; PP.setOpt('karaokePicks', picks); tiles(); });
       document.querySelectorAll('.tile').forEach(b => b.onclick = () => draw(b.dataset.l));
       PP.onKeys(e => { const t = PP.digitTeam(e); if (t >= 0) PP.setTurn(t); });
     }
     function draw(l) {
       lang = l; song = null;
       const off = new Set(S.off['karaoke'] || []), dk = S.decks['karaoke'] = S.decks['karaoke'] || { used: [] };
-      const ok = (s, i) => (l === 'any' || s.l === l) && !off.has(i);
+      const ok = (s, i) => (l === 'any' || s.l === l) && inPool(s) && !off.has(i);
       let avail = all.map((s, i) => i).filter(i => ok(all[i], i) && !dk.used.includes(i));
       if (!avail.length) {                                   // this language is used up: allow its songs again
         dk.used = dk.used.filter(i => !ok(all[i], i));
