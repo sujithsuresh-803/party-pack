@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Party Pack · Join</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;min-height:100vh;background:#0a0d18;color:#f4f6ff;font-family:"Segoe UI","Nirmala UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:18px;gap:14px}
+  h1{margin:6px 0 0;font-size:22px} .code{color:#ffd25a;letter-spacing:.2em}
+  .q{font-size:24px;font-weight:800;text-align:center;line-height:1.25;margin:10px 0}
+  input{width:100%;font:inherit;font-size:20px;padding:14px;border-radius:12px;border:2px solid #27315a;background:#141a2e;color:#fff}
+  button{font:inherit;font-weight:700;font-size:19px;border:0;border-radius:12px;padding:14px 16px;background:#1b2340;color:#fff;width:100%}
+  button.pri{background:#ffd25a;color:#2a2000} button.sel{background:#37d67a;color:#022411}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+  .msg{color:#8f9bc4;text-align:center;font-size:17px} .ok{color:#37d67a}
+  .box{width:100%;max-width:480px;display:flex;flex-direction:column;gap:12px}
+</style>
+</head>
+<body>
+<h1>🎉 Party Pack <span class="code" id="c"></span></h1>
+<div class="box" id="app"><div class="msg">Connecting…</div></div>
+<script src="vendor/peerjs.min.js"></script>
+<script>
+/* Works two ways: /j/CODE on the laptop server (polls the server), or join.html?c=CODE on the hosted page (talks straight to the host's browser). */
+(function () {
+  var qs = new URLSearchParams(location.search), P2P = qs.get('c');
+  var CODE = (P2P || location.pathname.split('/')[2] || '').toUpperCase(), BASE = location.origin;
+  var app = document.getElementById('app'); document.getElementById('c').textContent = CODE;
+  var cid = localStorage.getItem('pp-cid'); if (!cid) { cid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('pp-cid', cid); }
+  var last = '', mine = {}, st = null, conn = null, peer = null, pending = null;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function render() {
+    var key = JSON.stringify([st && st.mode, st && st.round, st && st.question, mine[st && st.round]]);
+    if (key === last) return; last = key;
+    if (!st) { app.innerHTML = '<div class="msg">Connecting… keep this page open</div>'; return; }
+    if (st.mode === 'closed') { app.innerHTML = '<div class="msg">⏳ Waiting for the next question…<br>Keep this page open.</div>'; return; }
+    var m = mine[st.round];
+    if (st.mode === 'text') {
+      app.innerHTML = '<div class="q">' + esc(st.question) + '</div><input id="t" maxlength="60" placeholder="Type your answer" autocomplete="off" value="' + esc(m || '') + '"><button class="pri" id="go">' + (m ? 'Update answer' : 'Send') + '</button><div class="msg ' + (m ? 'ok' : '') + '">' + (m ? '✅ Sent! You can change it until the host closes.' : 'Short answers work best — one or two words.') + '</div>';
+      var t = document.getElementById('t'); document.getElementById('go').onclick = function () { send({ text: t.value }, t.value.trim()); };
+      t.onkeydown = function (e) { if (e.key === 'Enter') send({ text: t.value }, t.value.trim()); };
+    } else {
+      app.innerHTML = '<div class="q">' + esc(st.question) + '</div><div class="grid">' + st.choices.map(function (c, i) { return '<button data-i="' + i + '" class="' + (m === i ? 'sel' : '') + '">' + esc(c) + '</button>'; }).join('') + '</div><div class="msg ' + (m !== undefined ? 'ok' : '') + '">' + (m !== undefined ? '✅ Vote counted! Tap another name to change it.' : 'Tap a name to vote.') + '</div>';
+      Array.prototype.forEach.call(app.querySelectorAll('button'), function (b) { b.onclick = function () { send({ choice: +b.dataset.i }, +b.dataset.i); }; });
+    }
+  }
+  function send(payload, val) {
+    if (val === '' || val === undefined || !st) return;
+    payload.cid = cid; payload.round = st.round;
+    if (P2P) {
+      if (!conn || !conn.open) { st = null; last = ''; render(); return; }
+      pending = { round: st.round, val: val }; payload.t = 'sub'; conn.send(payload); return;
+    }
+    fetch(BASE + '/api/room/' + CODE + '/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { if (r.ok) { mine[st.round] = val; last = ''; render(); } else { last = ''; poll(); } });
+  }
+  function poll() {
+    fetch(BASE + '/api/room/' + CODE + '/state', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) { st = s; render(); }).catch(function () { st = null; render(); });
+  }
+  function connect() {
+    if (!peer) { peer = new Peer(); peer.on('error', function () { setTimeout(connect, 3000); }); peer.on('open', connect); return; }
+    if (!peer.open) return;
+    conn = peer.connect('ppk-' + CODE, { reliable: true });
+    conn.on('data', function (m) {
+      if (m.t === 'state') { st = m.s; render(); }
+      else if (m.t === 'ack' && pending && pending.round === m.round) { mine[m.round] = pending.val; pending = null; last = ''; render(); }
+    });
+    conn.on('close', function () { st = null; last = ''; render(); setTimeout(connect, 2000); });
+    conn.on('error', function () { setTimeout(connect, 3000); });
+  }
+  if (P2P) connect(); else { poll(); setInterval(poll, 1500); }
+})();
+</script>
+</body>
+</html>
